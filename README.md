@@ -851,6 +851,15 @@ Cross-wave comparability of candidate variables not used yet is covered in
 
 ## Candidate GenR variables not used yet
 
+> [!CAUTION]
+> **Not verified against the GenR data dictionary.** This list was compiled
+> from abstracts and summaries of published Generation R papers found by web
+> search, not from the data dictionary, which is not public. Variable names,
+> instruments, waves, ages and sample sizes may be incomplete or inaccurate,
+> and some reference titles below were written from the search results rather
+> than copied from the papers. Confirm every variable with Generation R data
+> management, and every citation against the paper, before using it.
+
 Each variable has been reported in at least one published Generation R paper,
 cited in square brackets (see [References for candidate variables](#references-for-candidate-variables)).
 Each is tagged with its data type: *continuous*, *count*, *ordinal*, *binary*
