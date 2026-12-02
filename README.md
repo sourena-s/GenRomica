@@ -65,7 +65,11 @@ Rscript R/05_run_regressions.R config/project.R
   score sets and reference age. The paths are the original ones; edit them for
   your machine.
 - `config/toy.R` points the same settings at simulated data.
-- `R/utils.R` holds the shared helpers.
+- Shared code:
+  - `R/utils.R`: checks, reading and joining data, standardisation, and data loading for steps 5 and 7;
+  - `R/models.R`: all statistical models and tests (used by steps 5 and 7);
+  - `R/plot_style.R`: figure labels, colours and theme (steps 2, 6 and 7);
+  - `R/plot_trajectory.R`: the trajectory figure (step 7).
 
 Required R packages: `data.table`, `R.utils` (reads `.gz`), `lme4`, `lmerTest`,
 `performance`, `bigsnpr`, `dplyr` (used by `bigsnpr::snp_match` for strand flips),
@@ -249,7 +253,7 @@ $`i`$ carries. The GPS of individual $`i`$ is
 \mathrm{GPS}_i = \sum_{k} G_{ik}\, Z_k .
 ```
 
-It is computed in step 4. Score sets `C` and `UK_PCS` are GPS; set `PGS` holds
+It is computed in step 4. Score sets `PCS` (scores `C1`–`C20`) and `UK_PCS` are GPS; set `PGS` holds
 conventional polygenic scores. All are analysed in the same way.
 
 ### 1. Repeated measures, one score at a time — equation [1]
@@ -288,7 +292,30 @@ The four nested models differ only in which GPS terms are included:
 \end{aligned}
 ```
 
-Fitted in R (`R/models.R`; the formula is built with `reformulate()`, and covariates that are constant in the sample are left out):
+The coefficients are estimated separately in each model. For example,
+$`\beta_4`$ in $`\mathcal{M}_{2,\mathrm{lin}}`$ (tested by H2_lin_interact) and
+$`\beta_4`$ in $`\mathcal{M}_2`$ (part of H2_lin_and_quad_interact) are different
+estimates of the linear GPS × age term: the first without, the second alongside,
+the quadratic term.
+
+**Exact code** (the four models): [`R/models.R`, lines 171–182](https://github.com/sourena-s/GenRomica/blob/main/R/models.R#L171-L182)
+
+```r
+  covars <- varying_covariates(d)
+  random_intercept <- "(1 | idc)"
+
+  m0 <- lmer(reformulate(c("age_c", "age2", covars, random_intercept), "outcome"),
+             data = d, REML = FALSE)
+  m1 <- lmer(reformulate(c("age_c", "age2", "score", covars, random_intercept), "outcome"),
+             data = d, REML = FALSE)
+  m2_lin <- lmer(reformulate(c("age_c", "age2", "score", "score:age_c", covars, random_intercept), "outcome"),
+                 data = d, REML = FALSE)
+  m2 <- lmer(reformulate(c("age_c", "age2", "score", "score:age_c", "score:age2", covars, random_intercept),
+                         "outcome"),
+             data = d, REML = FALSE)
+```
+
+The formula that `reformulate()` builds, written out (covariates that are constant in the analysis sample are left out):
 
 ```math
 \begin{aligned}
@@ -320,7 +347,7 @@ Fitted in R (`R/models.R`; the formula is built with `reformulate()`, and covari
   - $`\beta_3`$ is the score association.
   - $`\beta_4, \beta_5`$ let that association change with age.
 - **Random effects:** only $`u_i`$. There are no random slopes, so all individuals share one trajectory shape apart from the score terms. There is no family-level effect (see concern C5).
-- **Maximum likelihood** is used rather than REML, so that models with different fixed effects can be compared.
+- **Maximum likelihood** is used rather than REML, as in the original code. ML fits of models with different fixed effects can be compared by likelihood (the commented-out likelihood-ratio test in section 2 relies on this); see concern C6.
 
 **Hypotheses** (all tested with `lmerTest::contestMD`, Satterthwaite denominator df):
 
@@ -333,6 +360,41 @@ Fitted in R (`R/models.R`; the formula is built with `reformulate()`, and covari
 \end{aligned}
 ```
 
+**Exact code** (the four tests): [`R/models.R`, lines 193–211](https://github.com/sourena-s/GenRomica/blob/main/R/models.R#L193-L211)
+
+```r
+  # H1: F-test of the score effect in M1
+  h1_test <- joint_f_test(m1, "score")
+  h1_p <- h1_test[1, "Pr(>F)"]
+  # The old code used the t-test p-value from summary(m1) (same value):
+  # h1_p <- coef_m1["score", "Pr(>|t|)"]
+
+  # H2_lin_interact: F-test (1 df) of the linear score x age term in M2_lin
+  lin_term <- interaction_term(m2_lin, "score", "age_c")
+  h2_lin_test <- joint_f_test(m2_lin, lin_term)
+
+  # H2_quad_interact: F-test (1 df) of the quadratic score x age^2 term in M2,
+  # on top of the linear term
+  age_term  <- interaction_term(m2, "score", "age_c")
+  age2_term <- interaction_term(m2, "score", "age2")
+  h2_quad_test <- joint_f_test(m2, age2_term)
+
+  # H2_lin_and_quad_interact: joint F-test (2 df) of both score x age terms in M2
+  # (the original code's H2)
+  h2_test <- joint_f_test(m2, c(age_term, age2_term))
+```
+
+**Exact code** (`joint_f_test()`, the helper behind every mixed-model test): [`R/models.R`, lines 55–60](https://github.com/sourena-s/GenRomica/blob/main/R/models.R#L55-L60)
+
+```r
+joint_f_test <- function(model, terms) {
+  contrast <- matrix(0, length(terms), length(fixef(model)),
+                     dimnames = list(terms, names(fixef(model))))
+  contrast[cbind(terms, terms)] <- 1
+  contestMD(model, contrast, ddf = "Satterthwaite")
+}
+```
+
 - **H1** is a 1-df *F*-test; its p-value equals that of the Satterthwaite *t*-test. Because $`\mathcal{M}_1`$ has no interaction terms, $`\beta_3`$ is the association averaged over ages, in SD of outcome per SD of score.
 - **H2_lin_interact** is a 1-df *F*-test: does the association change linearly with age? $`\beta_4`$ in $`\mathcal{M}_{2,\mathrm{lin}}`$ is the same for any age centring.
 - **H2_quad_interact** is a 1-df *F*-test: does the change with age curve, on top of the linear change? $`\beta_5`$ is the same for any age centring.
@@ -342,6 +404,12 @@ Fitted in R (`R/models.R`; the formula is built with `reformulate()`, and covari
   - H2_lin_interact: $`R^2_{\mathcal{M}_{2,\mathrm{lin}}} - R^2_{\mathcal{M}_1}`$;
   - H2_quad_interact: $`R^2_{\mathcal{M}_2} - R^2_{\mathcal{M}_{2,\mathrm{lin}}}`$;
   - H2_lin_and_quad_interact: $`R^2_{\mathcal{M}_2} - R^2_{\mathcal{M}_1}`$.
+- **`h2_details.csv`** holds the terms behind the three age-interaction tests:
+  - `lin_interaction`, `_se`, `_p`, `_p_fdr`: $`\beta_4`$ in $`\mathcal{M}_{2,\mathrm{lin}}`$ (H2_lin_interact);
+  - `age_interaction`, `_se`, `_p`: $`\beta_4`$ in $`\mathcal{M}_2`$ (Satterthwaite *t*-test; depends on the age centring);
+  - `age2_interaction`, `_se`, `_p`, `_p_fdr`: $`\beta_5`$ in $`\mathcal{M}_2`$ (H2_quad_interact);
+  - `joint_F`, `joint_p`, `joint_p_fdr`: H2_lin_and_quad_interact;
+  - `incremental_r2`: $`R^2_{\mathcal{M}_2} - R^2_{\mathcal{M}_1}`$.
 
 ### 2. Repeated measures, a whole score set jointly — equation [2]
 
@@ -364,7 +432,24 @@ z-transformed across individuals:
 \qquad\qquad \textbf{[2]}
 ```
 
-Fitted in R (`R/models.R`; the formula is built with `reformulate()`, and covariates that are constant in the sample are left out):
+**Exact code** (model and H1 test): [`R/models.R`, lines 293–304](https://github.com/sourena-s/GenRomica/blob/main/R/models.R#L293-L304)
+
+```r
+  covars <- varying_covariates(d)
+  random_intercept <- "(1 | idc)"
+
+  m0 <- lmer(reformulate(c("age_c", "age2", covars, random_intercept), "outcome"),
+             data = d, REML = FALSE)
+  m1 <- lmer(reformulate(c("age_c", "age2", scores, covars, random_intercept), "outcome"),
+             data = d, REML = FALSE)
+
+  h1_p <- joint_f_test(m1, scores)[1, "Pr(>F)"]
+  # The old code used a likelihood-ratio chi-square test of M1 vs M0 (K df);
+  # to reproduce the original results, use this line instead:
+  # h1_p <- anova(m0, m1)[2, "Pr(>Chisq)"]
+```
+
+The formula that `reformulate()` builds, written out (covariates that are constant in the analysis sample are left out):
 
 ```math
 \begin{aligned}
@@ -396,7 +481,19 @@ For SES, diet and online use (one row per individual):
 \qquad\qquad \textbf{[3]}
 ```
 
-Fitted in R with ordinary least squares (`R/models.R`; the formula is built with `reformulate()`, and covariates that are constant in the sample are left out):
+**Exact code** (ordinary least squares models and F-test): [`R/models.R`, lines 353–359](https://github.com/sourena-s/GenRomica/blob/main/R/models.R#L353-L359)
+
+```r
+  covars <- varying_covariates(d)
+  if (!is.na(age_var) && uniqueN(d[[age_var]]) > 1) covars <- c(age_var, covars)
+
+  m0 <- lm(reformulate(covars, outcome), data = d)
+  m1 <- lm(reformulate(c(covars, scores), outcome), data = d)
+
+  f_test <- anova(m0, m1)
+```
+
+The formula that `reformulate()` builds, written out (covariates that are constant in the analysis sample are left out):
 
 ```math
 \begin{aligned}
@@ -442,6 +539,10 @@ The original code used three different tests for the mixed models:
 
 All three now use `contestMD` through one helper, `joint_f_test()`. This
 changes only the combined-set p-values, and the FDR values within those sets.
+
+The original H2 is kept as H2_lin_and_quad_interact, with identical results.
+Two age-interaction hypotheses were added: H2_lin_interact (new model
+$`\mathcal{M}_{2,\mathrm{lin}}`$) and H2_quad_interact.
 For single-score H1, the 1-df *F*-test gives the same p-value as the *t*-test.
 
 To reproduce the original results, uncomment one line in `fit_lmm_score_set()`
@@ -516,7 +617,7 @@ To see the trajectory figure on simulated data with a known GPS × age effect:
 Rscript toy/make_toy_trajectory_demo.R
 ```
 
-Requires `ggplot2`, `ggrepel` and `patchwork`.
+Requires `ggplot2` and `ggrepel`. The step-2 Z-score QC plot also uses `patchwork`.
 
 ## Verification
 
@@ -735,8 +836,8 @@ original results can be replicated first.
 >   0.28 (median).
 > - **Centring on the average age.** Uncomment `# centre <- mean(d$age)` in
 >   `centre_age()` in `R/models.R` to centre on the average age of
->   each model's analysis sample. On the toy data this changed H1 and H2
->   p-values by less than 2×10⁻⁶.
+>   each model's analysis sample. On the toy data this changed H1 and
+>   H2_lin_and_quad_interact p-values by less than 2×10⁻⁶.
 > - **Other standardisation.** z-scoring the outcome, the GPS and the gPCs
 >   changes the units of the estimates and leaves p-values unchanged.
 
@@ -751,9 +852,10 @@ original results can be replicated first.
 5. **Siblings and twins.** GenR includes related individuals. The random intercept
    is per individual only, so related individuals are treated as independent. Keep one
    individual per family or add a family random effect.
-6. **ML vs REML.** Models are fitted with ML, which is needed for the
-   likelihood-ratio test. Satterthwaite tests of fixed effects are usually done
-   on REML fits; the differences are small at GenR sample sizes.
+6. **ML vs REML.** Models are fitted with ML, as in the original code, where ML
+   was needed for the likelihood-ratio test of the combined score sets. All
+   tests are now Satterthwaite *F*-tests, which are usually run on REML fits;
+   the differences are small at GenR sample sizes.
 7. **Different tests for mixed and OLS models.** All mixed-model tests now use
    a Satterthwaite *F*-test (see [Change from the original](#change-from-the-original)).
    The single-time OLS models use the exact nested-model *F*-test. Both are

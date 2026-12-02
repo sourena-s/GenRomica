@@ -21,8 +21,8 @@
 #
 # Output (cfg$results_dir)
 #   results.csv             one row per score set x score x outcome x hypothesis
-#   h2_details.csv          age-interaction estimates behind H2
-#   covariate_results.csv   covariate estimates of the H2 mixed models
+#   h2_details.csv          age-interaction terms behind the three H2 tests
+#   covariate_results.csv   covariate estimates of the mixed model M2
 #   failed_models.csv       models that stopped with an error
 #   model_warnings.csv      warnings raised while fitting (e.g. convergence)
 
