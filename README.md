@@ -1,5 +1,7 @@
 # GenomICA polygenic scores (GPS) of the environment and childhood behavioral outcomes in the Generation R cohort
 
+> **Provided as is, without warranty; use at your own risk.** See the [legal notice](#legal-notice).
+
 This project uses data-driven, multivariate genetic dispositions to a large range
 of heritable traits (up to 691) to estimate a broad range of environmental,
 lifestyle and psychiatric traits in individuals, and to identify gene–environment
@@ -1084,3 +1086,35 @@ See also concern D for the variables already used.
 31. Zou R, *et al.* Maternal tobacco use during pregnancy and preadolescent brain morphology. [https://dspace.library.uu.nl/handle/1874/421990](https://dspace.library.uu.nl/handle/1874/421990)
 32. Roza SJ, *et al.* Maternal smoking during pregnancy and child behaviour problems: the Generation R Study. *Int J Epidemiol*, 2009. [https://pure.eur.nl/en/publications/maternal-smoking-during-pregnancy-and-child-behaviour-problems-th/](https://pure.eur.nl/en/publications/maternal-smoking-during-pregnancy-and-child-behaviour-problems-th/)
 33. Kooijman MN, *et al.* The Generation R Study: design and cohort update 2017. *Eur J Epidemiol*, 2016. [https://pmc.ncbi.nlm.nih.gov/articles/PMC5233749](https://pmc.ncbi.nlm.nih.gov/articles/PMC5233749)
+
+## Legal notice
+
+### No warranty
+
+The code, data, figures and text in this repository are provided **"as is" and "as available", without warranty of any kind**, express, implied or statutory,
+including any warranty of merchantability, fitness for a particular purpose, accuracy, completeness, title or
+non-infringement. There is no promise that they are free of errors, will keep working, or will be supported or updated.
+You use them at your own risk.
+
+### Limitation of liability
+
+To the fullest extent permitted by applicable law, the author and contributors are not liable for any claim, damages
+or other liability, whether in contract, tort (including negligence) or otherwise, arising from or connected with
+this repository or its use. This includes direct, indirect, incidental, special and consequential damages, and loss of data,
+profits, time or research results, even if the possibility of such damage was known.
+
+Nothing in this notice excludes or limits liability that cannot be excluded or limited by law, such as liability for
+intent or gross negligence, or takes away mandatory consumer rights. If part of this notice is found invalid, the rest
+stays in force.
+
+### Research use, not medical advice
+
+This repository is intended for research and education. It is not a medical device, has not been validated for clinical or diagnostic
+use, and is not medical advice. Do not use it to make decisions about anyone's health or treatment. Polygenic scores
+describe statistical associations in groups; they do not predict or diagnose anything in an individual.
+
+### Data and third-party material
+
+This repository gives no access to, or rights in, Generation R, UK Biobank or Pan-UK Biobank data. Those data are subject
+to their owners' terms, approvals and privacy rules, which you must follow yourself. The views and results here are the
+author's and are not statements by those studies.
